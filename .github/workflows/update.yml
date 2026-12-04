@@ -1,25 +1,35 @@
-name: Weekly digest
+name: Update intelligence
 
-# Every Monday 11:17 UTC, or on demand from the Actions tab.
+# Collects every source, rescores, commits the weekly digest and deploys the web app to
+# GitHub Pages. Runs every Monday 11:17 UTC, on pushes that change the app, or on demand.
 on:
   schedule:
     - cron: "17 11 * * 1"
+  push:
+    branches: [main]
+    paths: ["src/**", ".github/workflows/update.yml"]
   workflow_dispatch:
     inputs:
       days:
-        description: "Lookback in days"
-        default: "7"
+        description: "Window shown in the app and digest, in days"
+        default: "30"
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
 
 jobs:
-  digest:
+  build:
     runs-on: ubuntu-latest
     env:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}  # optional; makes NVD collection about 10x faster
       VULNINTEL_DB: data/vulnintel.db
-      DAYS: ${{ inputs.days || '7' }}
+      DAYS: ${{ inputs.days || '30' }}
     steps:
       # This repo uses SHA-256 object IDs, which actions/checkout does not support yet.
       - name: Checkout
@@ -44,12 +54,29 @@ jobs:
         run: vulnintel collect all --since "$((DAYS + 1))d" || echo "::warning::one or more sources failed; see the stats below"
       - run: vulnintel score
       - run: vulnintel stats
-      - run: vulnintel digest --days "$DAYS" --out "digests/$(date -u +%F).md"
 
-      - name: Commit digest
+      - name: Weekly digest
+        if: github.event_name != 'push'
         run: |
+          vulnintel digest --days 7 --out "digests/$(date -u +%F).md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add digests/
           git diff --cached --quiet || git commit -m "Weekly digest $(date -u +%F)"
           git push
+
+      - name: Build web app
+        run: vulnintel site --out site --days "$DAYS"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

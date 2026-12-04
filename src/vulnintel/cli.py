@@ -1,4 +1,4 @@
-"""Command-line interface: vulnintel collect | score | digest | show | stats."""
+"""Command-line interface: vulnintel collect | score | digest | site | serve | show | stats."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import db, digest, scoring
+from . import db, digest, scoring, site
 from .collectors import cisa_csaf, epss, gov_advisories, kev, nvd
 
 DEFAULT_DB = os.environ.get("VULNINTEL_DB", "data/vulnintel.db")
@@ -86,6 +86,30 @@ def cmd_digest(args) -> int:
     return 0
 
 
+def cmd_site(args) -> int:
+    conn = db.connect(args.db)
+    counts = site.export(conn, args.out, days=args.days, rubric=scoring.load_rubric(args.rubric))
+    print(f"wrote web app to {args.out}: {counts['active']} active CVEs, {counts['p1']} P1, {counts['p2']} P2")
+    return 0
+
+
+def cmd_serve(args) -> int:
+    import functools
+    import http.server
+
+    directory = Path(args.dir)
+    if not (directory / "index.html").exists():
+        sys.exit(f"{directory} has no web app yet. Run: vulnintel site --out {directory}")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
+    with http.server.ThreadingHTTPServer((args.host, args.port), handler) as server:
+        print(f"serving {directory} at http://{args.host}:{args.port}  (Ctrl+C to stop)")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
 def cmd_show(args) -> int:
     conn = db.connect(args.db)
     cve = args.cve.upper()
@@ -147,6 +171,18 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--top", type=int, default=25)
     d.add_argument("--out", help="file to write; prints to stdout if omitted")
     d.set_defaults(func=cmd_digest)
+
+    w = sub.add_parser("site", help="export the web app (HTML + JSON) to a folder")
+    w.add_argument("--out", default="site", help="output folder (default site)")
+    w.add_argument("--days", type=int, default=30, help="activity window shown in the app (default 30)")
+    w.add_argument("--rubric", help="alternate rubric.toml")
+    w.set_defaults(func=cmd_site)
+
+    sv = sub.add_parser("serve", help="serve the exported web app locally")
+    sv.add_argument("--dir", default="site")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.set_defaults(func=cmd_serve)
 
     sh = sub.add_parser("show", help="everything known about one CVE, with provenance")
     sh.add_argument("cve")

@@ -22,7 +22,7 @@ vulnintel = "vulnintel.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vulnintel = ["rubric.toml", "feeds.toml"]
+vulnintel = ["rubric.toml", "feeds.toml", "web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

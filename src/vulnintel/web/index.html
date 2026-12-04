@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VulnIntel · OT/IT Vulnerability Intelligence</title>
+  <meta name="description" content="Prioritized, explainable IT and OT vulnerability triage from NVD, CISA KEV, EPSS, CISA ICS and FBI/NSA advisories.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    (function () {
+      var t = localStorage.getItem("vulnintel.theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="side">
+      <a class="brand" href="#/overview" aria-label="VulnIntel home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.2 5.1 13.4 12 15 6.9-1.6 12-7.8 12-15V7L16 2Z" fill="var(--accent)"/><path d="m10.5 16 4 4 7-8" fill="none" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><b>VulnIntel</b><small>OT/IT triage</small></span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#/overview" data-nav="overview"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z"/></svg>Overview</a>
+        <a href="#/queue" data-nav="queue"><svg viewBox="0 0 24 24"><path d="M3 5h18v2H3V5Zm0 6h18v2H3v-2Zm0 6h12v2H3v-2Z"/></svg>Triage queue</a>
+        <a href="#/advisories" data-nav="advisories"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v1.6H8V12Zm0 4h8v1.6H8V16Z"/></svg>Advisories</a>
+        <a href="#/quality" data-nav="quality"><svg viewBox="0 0 24 24"><path d="M12 2 1 21h22L12 2Zm1 15h-2v-2h2v2Zm0-4h-2V9h2v4Z"/></svg>Data quality<span class="count" id="nav-flags"></span></a>
+        <a href="#/method" data-nav="method"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg>Methodology</a>
+      </nav>
+      <div class="side-foot">
+        <div id="freshness" class="muted small"></div>
+        <button class="ghost" id="theme" type="button" aria-label="Toggle light or dark theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg><span>Theme</span>
+        </button>
+        <a class="muted small" href="https://github.com/PrincetonBaker/ot-it-vuln-intel">Source on GitHub</a>
+      </div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <div id="view" aria-live="polite"><div class="loading">Loading intelligence…</div></div>
+    </main>
+  </div>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

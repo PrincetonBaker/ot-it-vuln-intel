@@ -52,6 +52,32 @@ def _pct(value) -> str | None:
     return None if value is None else f"{value * 100:.0f}%"
 
 
+def cvss_disagreements(conn: sqlite3.Connection, limit: int = 25) -> list[sqlite3.Row]:
+    """CVEs where NVD's and CISA's CVSS base scores differ by CVSS_DISAGREEMENT or more."""
+    return conn.execute(
+        """SELECT v.cve_id, v.cvss_score AS nvd, ac.cvss_score AS cisa, ac.advisory_id
+           FROM vulns v JOIN advisory_cves ac USING (cve_id)
+           WHERE v.cvss_score IS NOT NULL AND ac.cvss_score IS NOT NULL
+             AND ABS(v.cvss_score - ac.cvss_score) >= ?
+           ORDER BY ABS(v.cvss_score - ac.cvss_score) DESC, v.cve_id LIMIT ?""",
+        (CVSS_DISAGREEMENT, limit),
+    ).fetchall()
+
+
+def unanalyzed_ot(conn: sqlite3.Connection, since: str, limit: int = 25) -> list[sqlite3.Row]:
+    """CVEs in recent CISA ICS advisories that NVD has not scored yet."""
+    placeholders = ",".join("?" for _ in UNANALYZED)
+    return conn.execute(
+        f"""SELECT DISTINCT ac.cve_id, ac.advisory_id, COALESCE(v.nvd_status, 'not in NVD yet') AS status
+            FROM advisory_cves ac JOIN advisories a USING (advisory_id) LEFT JOIN vulns v USING (cve_id)
+            WHERE a.source = 'cisa-csaf'
+              AND (v.cve_id IS NULL OR v.nvd_status IN ({placeholders}) OR v.cvss_score IS NULL)
+              AND COALESCE(a.updated, a.first_seen) >= ?
+            ORDER BY ac.cve_id LIMIT ?""",
+        (*UNANALYZED, since, limit),
+    ).fetchall()
+
+
 def build(conn: sqlite3.Connection, days: int = 7, top: int = 25, now: datetime | None = None) -> str:
     now = now or datetime.now(timezone.utc)
     since = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -191,24 +217,8 @@ def build(conn: sqlite3.Connection, days: int = 7, top: int = 25, now: datetime 
         ),
     ]
 
-    disagreements = conn.execute(
-        """SELECT v.cve_id, v.cvss_score AS nvd, ac.cvss_score AS cisa, ac.advisory_id
-           FROM vulns v JOIN advisory_cves ac USING (cve_id)
-           WHERE v.cvss_score IS NOT NULL AND ac.cvss_score IS NOT NULL
-             AND ABS(v.cvss_score - ac.cvss_score) >= ?
-           ORDER BY ABS(v.cvss_score - ac.cvss_score) DESC LIMIT 25""",
-        (CVSS_DISAGREEMENT,),
-    ).fetchall()
-    placeholders = ",".join("?" for _ in UNANALYZED)
-    unanalyzed = conn.execute(
-        f"""SELECT DISTINCT ac.cve_id, ac.advisory_id, COALESCE(v.nvd_status, 'not in NVD yet') AS status
-            FROM advisory_cves ac JOIN advisories a USING (advisory_id) LEFT JOIN vulns v USING (cve_id)
-            WHERE a.source = 'cisa-csaf'
-              AND (v.cve_id IS NULL OR v.nvd_status IN ({placeholders}) OR v.cvss_score IS NULL)
-              AND COALESCE(a.updated, a.first_seen) >= ?
-            ORDER BY ac.cve_id LIMIT 25""",
-        (*UNANALYZED, since),
-    ).fetchall()
+    disagreements = cvss_disagreements(conn)
+    unanalyzed = unanalyzed_ot(conn, since)
     lines += [
         "## Data quality flags",
         "",

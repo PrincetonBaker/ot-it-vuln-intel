@@ -104,8 +104,22 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_products_cve ON products (cve_id);
+
 CREATE INDEX IF NOT EXISTS idx_advisory_cves_cve ON advisory_cves (cve_id);
 CREATE INDEX IF NOT EXISTS idx_scores_tier ON scores (tier, score DESC);
+"""
+
+
+# SQLite treats NULLs as distinct in UNIQUE constraints, so dedupe on NULL-safe expressions.
+# Databases created before this index existed may hold duplicates; drop them first.
+PRODUCTS_DEDUPE = """
+CREATE TEMP VIEW IF NOT EXISTS _products_key AS SELECT rowid AS rid,
+    cve_id || '|' || source || '|' || IFNULL(vendor, '') || '|' || IFNULL(product, '') || '|' ||
+    IFNULL(version_spec, '') || '|' || IFNULL(cpe, '') AS k FROM products;
+DELETE FROM products WHERE rowid NOT IN (SELECT MIN(rid) FROM _products_key GROUP BY k);
+CREATE UNIQUE INDEX uq_products ON products (
+    cve_id, source, IFNULL(vendor, ''), IFNULL(product, ''), IFNULL(version_spec, ''), IFNULL(cpe, '')
+);
 """
 
 
@@ -121,6 +135,11 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    has_index = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'uq_products'"
+    ).fetchone()
+    if not has_index:
+        conn.executescript(PRODUCTS_DEDUPE)
     return conn
 
 

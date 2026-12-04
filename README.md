@@ -2,17 +2,18 @@
 
 # 🛡️ OT/IT Vulnerability Intelligence
 
-**Turn public vulnerability data into a prioritized, explainable triage queue for IT and OT.**
+**A web app that turns public vulnerability data into a prioritized, explainable triage queue for IT and OT.**
 
 [![CI](https://github.com/PrincetonBaker/ot-it-vuln-intel/actions/workflows/ci.yml/badge.svg)](https://github.com/PrincetonBaker/ot-it-vuln-intel/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Phase](https://img.shields.io/badge/phase-1%20of%205-orange)
 
+[Live app](https://princetonbaker.github.io/ot-it-vuln-intel/) •
 [Quick start](#-quick-start) •
 [Sources](#-sources) •
 [Scoring](#-how-scoring-works) •
-[Digest](#-the-weekly-digest) •
+[Deploy](#-deploy-to-github-pages) •
 [Roadmap](#-roadmap)
 
 </div>
@@ -21,7 +22,37 @@
 
 Public vulnerability data is scattered, slow and sometimes wrong. NVD can lag weeks behind a vendor advisory. CISA and NVD can disagree on severity. FBI and NSA name the CVEs that nation-state actors are using, but only in prose. And most tools treat a PLC the same as a laptop.
 
-`vulnintel` pulls these sources into one SQLite database, records **where every value came from**, scores each CVE with a rubric you can read and change, and writes a weekly digest that shows **what to act on and where the public data looks wrong**.
+VulnIntel pulls these sources into one database, records **where every value came from**, scores each CVE with a rubric you can read and change, and publishes a web app that shows **what to act on and where the public data looks wrong**. It refreshes itself every week on GitHub Pages, with no server to run.
+
+<p align="center">
+  <img src="docs/overview.png" alt="VulnIntel overview dashboard: stat tiles, priority by domain chart, top priorities, latest advisories and source health" width="100%">
+  <br><sub>Overview dashboard. Screenshots use the test fixtures plus live CISA ICS data; CVEs marked SYNTHETIC FIXTURE are not real.</sub>
+</p>
+
+## 🖥️ The app
+
+| | |
+|---|---|
+| **Overview** | Stat tiles, priority by domain (IT vs OT), top priorities, latest advisories, and the health of every data source |
+| **Triage queue** | Search, filter by tier, domain, KEV, FBI/NSA mention or your triage status, sort any column, export CSV. Filters live in the URL, so a view can be shared as a link |
+| **CVE detail** | The score broken down factor by factor, key facts, affected products and versions, advisories, and a provenance table showing which source said what |
+| **Your triage** | Set a status (investigating, content built, not applicable) and keep notes on each CVE. Saved in your browser, exportable as JSON |
+| **Advisories** | CISA ICS advisories, and CISA, FBI and NSA threat advisories, with links to every CVE they name |
+| **Data quality** | CVSS disagreements between NVD and CISA, and OT CVEs that NVD hasn't analyzed yet |
+| **Methodology** | The live rubric weights and tiers, so every number can be explained |
+
+It's plain HTML, CSS and JavaScript reading static JSON: no framework, no build step, no backend. Dark and light themes, keyboard accessible, and it works on a phone.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/queue.png" alt="Triage queue with filters and sortable columns"></td>
+    <td width="50%"><img src="docs/cve-detail.png" alt="CVE detail page with score breakdown and triage notes"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Triage queue</sub></td>
+    <td align="center"><sub>CVE detail with score breakdown</sub></td>
+  </tr>
+</table>
 
 ## ✨ What it does
 
@@ -33,7 +64,7 @@ Public vulnerability data is scattered, slow and sometimes wrong. NVD can lag we
 | ⚖️ **Prioritizes** | An explainable 0 to 100 score. Every point is stored with the factor that earned it |
 | 🏭 **Knows OT** | Recognizes ICS advisories and about 50 OT vendors, and weights the adjacent network (L2) attack vector |
 | 🚩 **Flags bad data** | CVSS disagreements between NVD and CISA, and OT CVEs that NVD hasn't analyzed yet |
-| 📰 **Reports** | A Markdown digest, generated every week by GitHub Actions |
+| 🖥️ **Shows** | A web app on GitHub Pages, rebuilt every week, plus a Markdown digest committed to the repo |
 
 ## 🏗️ Architecture
 
@@ -52,6 +83,7 @@ flowchart LR
         DB[(SQLite<br/>+ provenance)]
         S[Scoring<br/><i>rubric.toml</i>]
         D[Digest]
+        W[Site export]
     end
 
     NVD --> C
@@ -61,6 +93,7 @@ flowchart LR
     GOV --> C
     C --> DB --> S --> DB
     DB --> D --> MD[digests/YYYY-MM-DD.md]
+    DB --> W --> APP[Web app<br/>GitHub Pages]
 ```
 
 ## 🚀 Quick start
@@ -72,10 +105,13 @@ pip install -e ".[dev,pdf]"
 ```
 
 ```bash
-vulnintel collect all --since 7d
+vulnintel collect all --since 30d
 vulnintel score
-vulnintel digest --days 7 --out digests/latest.md
+vulnintel site --out site
+vulnintel serve
 ```
+
+Then open http://127.0.0.1:8000.
 
 > [!TIP]
 > Get a free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) and `export NVD_API_KEY=...`. It raises the NVD rate limit from 5 to 50 requests per 30 seconds.
@@ -88,6 +124,8 @@ vulnintel digest --days 7 --out digests/latest.md
 | `vulnintel collect gov --feed fbi-ic3` | Pull only some of the government feeds |
 | `vulnintel collect nvd --from-file page.json` | Ingest saved API responses, for offline work and tests |
 | `vulnintel score [--rubric my.toml]` | Score every CVE |
+| `vulnintel site --out site --days 30` | Export the web app (HTML plus JSON data) to a folder |
+| `vulnintel serve --dir site` | Serve the exported app locally |
 | `vulnintel digest --days 7 --out FILE` | Write the Markdown digest |
 | `vulnintel show CVE-2026-80466` | Show everything known about one CVE, with provenance, as JSON |
 | `vulnintel stats` | Show row counts and each source's last run |
@@ -146,20 +184,19 @@ $ vulnintel show CVE-2026-11111 | jq .scores    # synthetic CVE from the test fi
 }
 ```
 
-## 📰 The weekly digest
+## 🌐 Deploy to GitHub Pages
 
-[`.github/workflows/weekly-digest.yml`](.github/workflows/weekly-digest.yml) runs every Monday. It collects from every source, scores the CVEs, and commits `digests/YYYY-MM-DD.md`. You can also run it from the Actions tab. To speed up NVD collection, add `NVD_API_KEY` as a repository secret.
+[`.github/workflows/update.yml`](.github/workflows/update.yml) collects every source, rescores, and deploys the app. It runs every Monday, whenever the app's code changes on `main`, and on demand from the Actions tab. The Monday run also commits a Markdown digest to `digests/`.
 
-Each digest has these sections:
+One-time setup:
 
-- **At a glance:** counts for the period
-- **Top priorities:** P1 and P2 CVEs with score, domain, KEV, EPSS, CVSS and the top reasons for the score
-- **New in CISA KEV**
-- **OT: CISA ICS advisories**
-- **FBI, NSA and joint advisories**
-- **Data quality flags:** CVSS disagreements between NVD and CISA, and OT CVEs that NVD hasn't analyzed yet
+1. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+2. Optional: in **Settings → Secrets and variables → Actions**, add `NVD_API_KEY`. It makes NVD collection about 10 times faster.
+3. In **Actions → Update intelligence**, click **Run workflow**.
 
-See [`examples/sample-digest.md`](examples/sample-digest.md) for real output.
+The app is then live at `https://<user>.github.io/ot-it-vuln-intel/`.
+
+The database is kept between runs in the Actions cache, so history builds up week over week.
 
 ## 🗄️ Data model
 
@@ -192,6 +229,8 @@ src/vulnintel/
 ├── db.py                # schema, provenance, run log
 ├── scoring.py           # rubric engine
 ├── digest.py            # Markdown report
+├── site.py              # web app export (JSON data + app shell)
+├── web/                 # the app: index.html, app.js, app.css
 ├── rubric.toml          # weights, tiers, OT vendor list
 ├── feeds.toml           # CISA, FBI and NSA advisory sources
 └── collectors/
@@ -202,6 +241,7 @@ src/vulnintel/
     └── gov_advisories.py
 tests/                   # offline tests against fixtures
 examples/                # sample digest
+docs/                    # screenshots
 ```
 
 ## 🧪 Development
@@ -219,7 +259,7 @@ Each collector has the same four functions: `fetch()` does the network calls, `p
 
 This repo is Phase 1 of a 12-week vulnerability research plan.
 
-- [x] **Phase 1: Intake and triage.** Collectors, schema, provenance, scoring, digest
+- [x] **Phase 1: Intake and triage.** Collectors, schema, provenance, scoring, digest, web app
 - [ ] Vendor PSIRT collectors (Siemens ProductCERT CSAF, Schneider, Rockwell)
 - [ ] **Phase 2: Curation.** Enriched advisory template and 10 advisories that check vendor and NVD claims
 - [ ] **Phase 3: Content.** Nuclei and NSE checks, OT protocol fingerprints (Modbus, S7comm, EtherNet/IP, BACnet), and Suricata, Zeek and Sigma detections
