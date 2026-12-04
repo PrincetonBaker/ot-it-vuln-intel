@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"><channel><title>Cybersecurity Advisories</title>
+<item><title>SYNTHETIC FIXTURE: Threat Actors Target PLCs in Critical Infrastructure (AA26-330A)</title>
+<link>https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-330a</link>
+<pubDate>Tue, 01 Dec 2026 12:00:00 +0000</pubDate>
+<description>&lt;p&gt;The Federal Bureau of Investigation (FBI), the National Security Agency (NSA) and CISA are releasing this joint advisory. Actors exploited CVE-2026-11111 and cve-2021-44228.&lt;/p&gt;</description></item>
+<item><title>SYNTHETIC FIXTURE: Old advisory (AA25-001A)</title>
+<link>https://www.cisa.gov/news-events/cybersecurity-advisories/aa25-001a</link>
+<pubDate>Wed, 01 Jan 2025 12:00:00 +0000</pubDate>
+<description>Mentions CVE-2020-0001.</description></item>
+<item><title>SYNTHETIC FIXTURE: ICS advisory, not AA series (ICSA-26-330-01)</title>
+<link>https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-01</link>
+<pubDate>Wed, 26 Nov 2026 12:00:00 +0000</pubDate>
+<description>Not joint.</description></item>
+</channel></rss>

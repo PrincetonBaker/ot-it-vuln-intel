@@ -1,0 +1,49 @@
+name: Weekly digest
+
+# Every Monday 11:17 UTC, or on demand from the Actions tab.
+on:
+  schedule:
+    - cron: "17 11 * * 1"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Lookback in days"
+        default: "7"
+
+permissions:
+  contents: write
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}  # optional; makes NVD collection about 10x faster
+      VULNINTEL_DB: data/vulnintel.db
+      DAYS: ${{ inputs.days || '7' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[pdf]"
+
+      # Keep the database between runs so history accumulates.
+      - uses: actions/cache@v4
+        with:
+          path: data
+          key: vulnintel-db-${{ github.run_id }}
+          restore-keys: vulnintel-db-
+
+      - name: Collect
+        run: vulnintel collect all --since "$((DAYS + 1))d" || echo "::warning::one or more sources failed; see the stats below"
+      - run: vulnintel score
+      - run: vulnintel stats
+      - run: vulnintel digest --days "$DAYS" --out "digests/$(date -u +%F).md"
+
+      - name: Commit digest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add digests/
+          git diff --cached --quiet || git commit -m "Weekly digest $(date -u +%F)"
+          git push

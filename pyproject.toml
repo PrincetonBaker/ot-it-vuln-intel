@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vulnintel"
+version = "0.1.0"
+description = "Collect, normalize and prioritize IT and OT vulnerability data from NVD, CISA KEV, EPSS, CISA ICS advisories and FBI/NSA/joint advisories."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["requests>=2.31"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+pdf = ["pypdf>=4"]
+
+[project.scripts]
+vulnintel = "vulnintel.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+vulnintel = ["rubric.toml", "feeds.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

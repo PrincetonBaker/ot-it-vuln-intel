@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Example</title>
+<entry><title>SYNTHETIC FIXTURE Atom entry</title><link href="https://example.org/a1"/>
+<updated>2026-11-28T10:00:00Z</updated><summary>Exploits CVE-2026-22222</summary></entry></feed>

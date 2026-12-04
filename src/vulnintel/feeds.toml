@@ -1,0 +1,39 @@
+# Government advisory sources (CISA joint advisories, FBI, NSA).
+#
+# None of these publish structured CVE data. The collector pulls each advisory, extracts the
+# CVE IDs it mentions, and records which agencies co-sealed it. A CVE named in a FBI or NSA
+# advisory is usually being exploited by a tracked threat actor, so the rubric weights it.
+#
+# kind = "rss"        RSS 2.0 or Atom feed. Items are filtered by date with --since.
+# kind = "html_index" A listing page. Links matching `link_pattern` are followed, newest
+#                     first, up to `max_items`. Advisories already in the database are skipped.
+#
+# Pages change: if a source starts returning zero items, check `url` and `link_pattern` first.
+
+[[feed]]
+id = "cisa-aa"
+name = "CISA Cybersecurity Advisories (joint with FBI, NSA and partners)"
+kind = "rss"
+url = "https://www.cisa.gov/cybersecurity-advisories/cybersecurity-advisories.xml"
+# Only the AA-series advisories, which are the joint products. Drop to "" for everything.
+title_filter = "AA\\d{2}-\\d{3}"
+default_agencies = ["CISA"]
+
+[[feed]]
+id = "fbi-ic3"
+name = "FBI IC3 Industry Alerts (FLASH, PIN, CSA)"
+kind = "html_index"
+url = "https://www.ic3.gov/Home/IndustryAlerts"
+link_pattern = "/CSA/\\d{4}/[A-Za-z0-9_-]+(?:\\.pdf)?"
+max_items = 25
+default_agencies = ["FBI"]
+
+[[feed]]
+id = "nsa"
+name = "NSA Cybersecurity Advisories and Guidance"
+kind = "html_index"
+url = "https://www.nsa.gov/Press-Room/Cybersecurity-Advisories-Guidance/"
+# Most NSA advisories are PDFs on media.defense.gov. Install the `pdf` extra to read them.
+link_pattern = "https://media\\.defense\\.gov/[^\"'\\s]+\\.(?:pdf|PDF)"
+max_items = 25
+default_agencies = ["NSA"]

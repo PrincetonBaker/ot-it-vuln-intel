@@ -1,0 +1,43 @@
+# Prioritization rubric. Points add up and the total is capped at 100.
+# Every point awarded is stored per CVE, so a score can always be explained.
+
+[exploitation]
+kev = 30                    # in CISA KEV: confirmed exploitation in the wild
+kev_ransomware = 5          # KEV marks it as used in ransomware campaigns
+gov_advisory = 10           # named in a FBI, NSA or joint CISA (AA-series) advisory
+epss_max = 20               # scaled linearly by EPSS percentile
+
+[reachability]
+network = 10                # CVSS AV:N
+adjacent = 5                # CVSS AV:A (common for OT fieldbus and L2 protocols)
+no_privileges = 8           # PR:N
+no_user_interaction = 4     # UI:N
+
+[impact]
+cvss_max = 10               # scaled linearly by CVSS base score (0 to 10)
+
+[footprint]
+ot = 15                     # appears in a CISA ICS advisory or affects a known OT vendor
+
+[detectability]
+# Remote, unauthenticated, network-reachable: a scanner check is likely feasible,
+# which is what makes it worth building content for.
+remote_unauth_check = 5
+
+[tiers]
+P1 = 70
+P2 = 50
+P3 = 30
+# anything lower is P4
+
+[ot]
+# Lowercase whole words matched against vendor names (hyphens and underscores read as spaces) from NVD CPEs, KEV and advisories.
+vendors = [
+  "siemens", "schneider", "rockwell", "allen bradley", "abb", "honeywell", "emerson",
+  "yokogawa", "ge vernova", "general electric", "mitsubishi electric", "omron", "wago",
+  "phoenix contact", "beckhoff", "codesys", "moxa", "hitachi energy", "aveva", "inductive automation",
+  "johnson controls", "delta electronics", "advantech", "hms networks", "red lion", "belden", "hirschmann",
+  "schweitzer engineering", "fuji electric", "b&r", "pilz", "festo", "unitronics", "iconics",
+  "kepware", "ptc", "trane", "carrier", "automated logic", "tridium", "weidmueller", "sick",
+  "danfoss", "eaton", "landis", "itron", "opto 22", "keysight", "baxter", "medtronic",
+]
